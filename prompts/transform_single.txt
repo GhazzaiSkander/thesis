@@ -1,0 +1,12 @@
+INSTRUCTION: {{ instruction }}
+
+{% if examples %}
+EXAMPLES:
+{% for input_val, output_val in examples %}
+  "{{ input_val }}" → "{{ output_val }}"
+{% endfor %}
+{% endif %}
+
+INPUT: {{ item }}
+
+Return ONLY the transformed value (as a JSON string).

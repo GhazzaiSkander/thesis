@@ -1,0 +1,22 @@
+INSTRUCTION: {{ instruction }}
+
+{% if examples %}
+EXAMPLES:
+{% for input_val, output_val in examples %}
+  "{{ input_val }}" → "{{ output_val }}"
+{% endfor %}
+{% endif %}
+
+{% if knowledge %}
+CONTEXT: {{ knowledge }}
+{% endif %}
+
+{% if columns %}
+Each input row has columns: {{ columns | join(', ') }}
+Format: {{ columns[0] }}: value1, {{ columns[1] }}: value2, ...
+{% endif %}
+
+INPUT DATA ({{ data | length }} items):
+{{ data | tojson }}
+
+Return a JSON array with exactly {{ data | length }} transformed values.

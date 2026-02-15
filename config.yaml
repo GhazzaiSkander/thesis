@@ -1,0 +1,53 @@
+# LLM Data Transformer v2 — Configuration
+# All settings in one place. Override per-call via TransformRequest.
+
+# Default provider and model settings
+default_provider: "anthropic"
+
+providers:
+  openai:
+    model: "gpt-4o"
+    api_key_env: "OPENAI_API_KEY"
+    temperature: 0.0
+    max_tokens: 4096
+  anthropic:
+    model: "claude-sonnet-4-5-20250929"
+    api_key_env: "ANTHROPIC_API_KEY"
+    temperature: 0.0
+    max_tokens: 4096
+  mistral:
+    model: "mistral-large-latest"
+    api_key_env: "MISTRAL_API_KEY"
+    temperature: 0.0
+    max_tokens: 4096
+
+# Chunking
+chunking:
+  max_items_per_chunk: 50
+  min_items_per_chunk: 5
+  auto_size: true
+
+# Processing
+processing:
+  mode: "batch"
+  max_retries: 3
+  retry_delay_seconds: 1
+
+# Validation
+validation:
+  strict_count: true
+  null_markers: ["NULL", "None", "N/A", ""]
+  preserve_nulls: true
+
+# Experiment tracking
+experiments:
+  enabled: true
+  output_dir: "experiments/"
+  save_prompts: true
+
+# Prompt templates
+prompts:
+  directory: "prompts/"
+  system: "system.txt"
+  batch: "transform_batch.txt"
+  single: "transform_single.txt"
