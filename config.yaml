@@ -20,6 +20,11 @@ providers:
     api_key_env: "MISTRAL_API_KEY"
     temperature: 0.0
     max_tokens: 4096
+  ollama:
+    model: "llama3.1:8b"
+    base_url: "http://localhost:11434"
+    temperature: 0.0
+    max_tokens: 4096
 
 # Chunking
 chunking:

@@ -1,10 +1,13 @@
-"""Unified client for OpenAI, Anthropic, and Mistral LLM providers."""
+"""Unified client for OpenAI, Anthropic, Mistral, and Ollama LLM providers."""
 
 import logging
 import os
 import time
 from dataclasses import dataclass, field
 from typing import Any, Dict, Optional
+from urllib import error as urllib_error
+from urllib import request as urllib_request
+import json
 
 import yaml
 from dotenv import load_dotenv
@@ -28,7 +31,7 @@ class LLMResponse:
 
 @dataclass
 class LLMClient:
-    """Unified LLM client supporting OpenAI, Anthropic, and Mistral.
+    """Unified LLM client supporting OpenAI, Anthropic, Mistral, and Ollama.
 
     Initializes from config.yaml and routes requests to the appropriate SDK.
     """
@@ -61,16 +64,19 @@ class LLMClient:
         self.max_retries = processing_cfg.get("max_retries", self.max_retries)
         self.retry_delay = processing_cfg.get("retry_delay_seconds", self.retry_delay)
 
+        if self.provider == "ollama":
+            self._client = self._init_client(api_key=None)
+            return
+
         api_key = os.environ.get(provider_cfg.get("api_key_env", ""))
         if not api_key:
             raise ValueError(
                 f"API key not found. Set the {provider_cfg.get('api_key_env', '???')} "
                 f"environment variable."
             )
+        self._client = self._init_client(api_key=api_key)
 
-        self._client = self._init_client(api_key)
-
-    def _init_client(self, api_key: str) -> Any:
+    def _init_client(self, api_key: Optional[str]) -> Any:
         """Initialize the provider-specific SDK client."""
         if self.provider == "openai":
             from openai import OpenAI
@@ -81,6 +87,12 @@ class LLMClient:
         elif self.provider == "mistral":
             from mistralai import Mistral
             return Mistral(api_key=api_key)
+        elif self.provider == "ollama":
+            provider_cfg = self._config.get("providers", {}).get("ollama", {})
+            base_url = os.environ.get(
+                "OLLAMA_BASE_URL", provider_cfg.get("base_url", "http://localhost:11434")
+            )
+            return str(base_url).rstrip("/")
         else:
             raise ValueError(f"Unsupported provider: {self.provider}")
 
@@ -128,6 +140,8 @@ class LLMClient:
             return self._call_anthropic(system_prompt, user_prompt)
         elif self.provider == "mistral":
             return self._call_mistral(system_prompt, user_prompt)
+        elif self.provider == "ollama":
+            return self._call_ollama(system_prompt, user_prompt)
         else:
             raise ValueError(f"Unsupported provider: {self.provider}")
 
@@ -189,6 +203,44 @@ class LLMClient:
             text=choice.message.content,
             input_tokens=usage.prompt_tokens if usage else 0,
             output_tokens=usage.completion_tokens if usage else 0,
+            model=self.model or "",
+            provider=self.provider,
+        )
+
+    def _call_ollama(self, system_prompt: str, user_prompt: str) -> LLMResponse:
+        """Call Ollama's local chat API."""
+        payload = {
+            "model": self.model,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+            "stream": False,
+            "options": {
+                "temperature": self.temperature,
+                "num_predict": self.max_tokens,
+            },
+        }
+        data = json.dumps(payload).encode("utf-8")
+        req = urllib_request.Request(
+            url=f"{self._client}/api/chat",
+            data=data,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+
+        try:
+            with urllib_request.urlopen(req, timeout=120) as response:
+                body = json.loads(response.read().decode("utf-8"))
+        except urllib_error.URLError as e:
+            raise RuntimeError(f"Ollama request failed: {e}") from e
+
+        message = body.get("message", {}) if isinstance(body, dict) else {}
+        text = message.get("content", "")
+        return LLMResponse(
+            text=text,
+            input_tokens=int(body.get("prompt_eval_count", 0) or 0),
+            output_tokens=int(body.get("eval_count", 0) or 0),
             model=self.model or "",
             provider=self.provider,
         )
