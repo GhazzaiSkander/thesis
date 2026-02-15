@@ -1,7 +1,10 @@
 """Tests for src.transformer — core transformation logic (unit tests, no API calls)."""
 
+import json
+
 import pytest
 
+import src.transformer as transformer
 from src.transformer import (
     TransformRequest,
     TransformResult,
@@ -151,3 +154,81 @@ class TestTransformResult:
         )
         assert res.success is False
         assert res.error == "Parse failed"
+
+
+class TestTransformIntegration:
+    """Integration-style tests for transform() with mocked dependencies."""
+
+    def test_transform_batch_pipeline_with_null_restore(self, tmp_path, monkeypatch):
+        config_path = tmp_path / "config.yaml"
+        config_path.write_text(
+            """
+default_provider: "openai"
+providers:
+  openai:
+    model: "fake-model"
+    api_key_env: "DUMMY_KEY"
+chunking:
+  max_items_per_chunk: 2
+  auto_size: false
+processing:
+  mode: "batch"
+  max_retries: 1
+validation:
+  null_markers: ["NULL", ""]
+  preserve_nulls: true
+experiments:
+  enabled: false
+prompts:
+  directory: "prompts/"
+""".strip(),
+            encoding="utf-8",
+        )
+
+        class FakePromptEngine:
+            def __init__(self, prompts_dir, config):
+                self.prompts_dir = prompts_dir
+                self.config = config
+
+            def get_system_prompt(self):
+                return "system"
+
+            def render_batch(self, data, instruction, examples=None, knowledge=None, columns=None):
+                return f"DATA::{json.dumps(data)}"
+
+        class FakeLLMClient:
+            def __init__(self, provider, model, _config):
+                self.provider = provider
+                self.model = model or "fake-model"
+
+            def complete(self, system_prompt, user_prompt):
+                payload = user_prompt.split("DATA::", 1)[1]
+                items = json.loads(payload)
+                transformed = [str(item).title() for item in items]
+                return transformer.LLMResponse(
+                    text=json.dumps(transformed),
+                    input_tokens=10,
+                    output_tokens=5,
+                    model=self.model,
+                    provider=self.provider,
+                )
+
+        monkeypatch.setattr(transformer, "PromptEngine", FakePromptEngine)
+        monkeypatch.setattr(transformer, "LLMClient", FakeLLMClient)
+
+        result = transformer.transform(
+            TransformRequest(
+                data=["los angeles", "NULL", "new york", "", "seattle"],
+                instruction="Title case city names",
+            ),
+            config_path=str(config_path),
+        )
+
+        assert result.success is True
+        assert result.data == ["Los Angeles", "NULL", "New York", "", "Seattle"]
+        assert result.input_count == 5
+        assert result.output_count == 5
+        assert result.chunks_processed == 2
+        assert result.api_calls == 2
+        assert result.retries == 0
+        assert result.experiment_id is None

@@ -73,7 +73,7 @@ python -m src.evaluator result.csv datasets/hospital_ground_truth.csv
 ├── src/
 │   ├── __init__.py          # Public API: transform(), TransformRequest, TransformResult
 │   ├── transformer.py       # Main entry point
-│   ├── llm_client.py        # Unified LLM client (OpenAI, Anthropic, Mistral)
+│   ├── llm_client.py        # Unified LLM client (OpenAI, Anthropic, Mistral, Ollama)
 │   ├── prompt_engine.py     # Template loader/renderer
 │   ├── parser.py            # LLM response parser
 │   ├── chunker.py           # Data chunking
@@ -88,7 +88,7 @@ python -m src.evaluator result.csv datasets/hospital_ground_truth.csv
 
 All settings live in `config.yaml`. Key options:
 
-- **default_provider**: Which LLM to use (`openai`, `anthropic`, `mistral`)
+- **default_provider**: Which LLM to use (`openai`, `anthropic`, `mistral`, `ollama`)
 - **chunking.max_items_per_chunk**: How many items per API call (default: 50)
 - **processing.mode**: `batch` (default) or `single` item processing
 - **validation.strict_count**: Enforce `len(input) == len(output)`
@@ -106,3 +106,10 @@ pytest tests/ -v
 | OpenAI | gpt-4o | Native (`response_format`) |
 | Anthropic | claude-sonnet-4-5-20250929 | Prompt-based |
 | Mistral | mistral-large-latest | Prompt-based |
+| Ollama (local) | llama3.1:8b (configurable) | Prompt-based |
+
+For Ollama, no API key is required. Ensure the local Ollama server is running:
+
+```bash
+ollama serve
+```

@@ -9,6 +9,7 @@ _CONTEXT_CHAR_LIMITS = {
     "openai": 80_000,
     "anthropic": 150_000,
     "mistral": 80_000,
+    "ollama": 80_000,
 }
 
 # Reserve this fraction of context for the prompt template + system prompt + response

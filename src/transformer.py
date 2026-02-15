@@ -469,7 +469,7 @@ def main():
     parser.add_argument("--instruction", required=True, help="Transformation instruction")
     parser.add_argument("--column", help="Specific column to transform")
     parser.add_argument("--columns", nargs="*", help="Multiple columns to transform")
-    parser.add_argument("--provider", help="LLM provider (openai, anthropic, mistral)")
+    parser.add_argument("--provider", help="LLM provider (openai, anthropic, mistral, ollama)")
     parser.add_argument("--model", help="Specific model to use")
     parser.add_argument("--output", default="output.csv", help="Output CSV path")
     parser.add_argument("--config", default="config.yaml", help="Config file path")
